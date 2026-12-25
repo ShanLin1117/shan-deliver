@@ -1,0 +1,6 @@
+node_modules/
+.env
+.scratch/
+tmp/
+.claude/settings.local.json
+.claude/worktrees/

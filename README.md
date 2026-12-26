@@ -53,7 +53,13 @@
 /shan-deliver:shan-deliver docs/specs/coupon/spec.md
 ```
 
-接著 AI 會給你一份 `goal.md`。以取消訂單為例，完成條件大概是這樣：
+**從已核可的 `goal.md` 開始**：只給檔案路徑，就代表你核可它目前的內容。AI 確認現況相符後直接實作，不會再請你核可一次；做到一半中斷時，也用同一個指令接續。
+
+```text
+/shan-deliver:shan-deliver docs/specs/coupon/goal.md
+```
+
+從想法或 spec 開始時，AI 會先給你一份 `goal.md`。以取消訂單為例，完成條件大概是這樣：
 
 | # | 條件 | 證明方式 | 現況 |
 |---|---|---|---|
@@ -70,6 +76,7 @@
 | 一次能做完的功能或修正 | 適合 |
 | 一兩句話就能說清楚的小修改 | 直接請 Claude 做，不需要這套流程 |
 | 要做好幾天的大項目 | 先拆成能各自交付的功能，再一個一個做 |
+| 審查別人的分支、commit 或 PR | 用 Claude Code 內建的 `/code-review` |
 
 ## 檔案放哪裡
 

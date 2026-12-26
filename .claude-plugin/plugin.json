@@ -1,6 +1,6 @@
 {
   "name": "shan-deliver",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "定好一頁目標，AI 自行完成，由獨立驗收者實際執行並附證據；push 由你決定。",
   "author": {
     "name": "Shan Lin"

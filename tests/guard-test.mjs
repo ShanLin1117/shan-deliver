@@ -18,6 +18,11 @@ fs.mkdirSync(TEMP);
 after(() => fs.rmSync(SANDBOX, { recursive: true, force: true }));
 
 Object.assign(process.env, { TEMP, TMP: TEMP, TMPDIR: TEMP });
+process.env.HOME ??= os.homedir(); // PowerShell 不會設定
+
+// 從 PowerShell 執行時，bash 可能是 WSL 的，讀不到 D:/ 這種路徑；改用 Git 附的
+const gitRoot = () => path.resolve(spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout.trim(), '../../..');
+const BASH = process.platform === 'win32' ? path.join(gitRoot(), 'bin', 'bash.exe') : 'bash';
 
 // guard.sh 的過濾樣式；凡是該擋的指令都必須先通過它，否則規則根本不會執行
 const MAYBE = new RegExp(fs.readFileSync(GUARD, 'utf8').match(/^MAYBE='(.+)'$/m)[1], 'i');
@@ -33,7 +38,7 @@ const cases = (label, expected, tool, commands) => {
 };
 
 /** 照 Claude Code 的方式，以行程和 stdin 執行 hook。 */
-const runHook = (stdin) => spawnSync('bash', [GUARD.replace(/\\/g, '/')], {
+const runHook = (stdin) => spawnSync(BASH, [GUARD.replace(/\\/g, '/')], {
   input: stdin, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: PROJECT },
 });
 

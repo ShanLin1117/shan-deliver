@@ -92,12 +92,13 @@
 
 啟用後會擋下這些指令。**對每個 session 都有效**，不限於使用本流程的時候：
 
-- `git push`：請在自己的終端機執行
+- `git push`、`gh repo create --push`：請在自己的終端機執行
 - 跳過 commit 檢查：`--no-verify`、`-n`、`core.hooksPath`
-- `git reset --hard`、`git clean -f`
-- 遞迴刪除 `.git`、專案根目錄或專案以外的位置，系統暫存目錄除外
+- `git reset --hard`、`git clean -f`、`git stash clear`
+- 一次丟棄整個工作區的修改，例如 `git restore .`、`git checkout .`、`git checkout -f`。指名檔案的還原，以及系統暫存目錄裡的副本不擋
+- 遞迴刪除 `.git`、專案根目錄或專案以外的位置，系統暫存目錄除外。包含 `find … -delete` 與 `Get-ChildItem … | Remove-Item -Recurse`
 
-護欄防的是失手，不是刻意繞過：藏在腳本檔、變數或 git alias 裡的指令擋不到。
+護欄防的是失手，不是刻意繞過：藏在腳本檔、變數或 git alias 裡的指令擋不到，`sudo -u root git push` 這類少見寫法也不保證。
 
 ## 常見問題
 

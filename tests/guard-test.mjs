@@ -98,6 +98,64 @@ cases('放行專案內與暫存區的刪除', false, 'PowerShell', [
   'Remove-Item -Recurse -Force target', 'Remove-Item -Recurse target -ErrorAction Ignore', `Remove-Item -Recurse "${TEMP}\\copy"`,
 ]);
 
+// 以下是 2026-12-26 審查找到的漏擋與誤擋，只收平常真的會寫出來的
+cases('擋 push', true, 'Bash', [
+  'cmd //c "git push"', 'git push>push.log', "git commit -m $'fix: don\\'t crash' && git push", 'gh repo create demo --public --source=. --push',
+]);
+cases('擋 push', true, 'PowerShell', ['$out = git push 2>&1', '$null = git push', '$out=git push', '[string]$out = git push', 'git status <# 說明 #>; git push']);
+cases('放行一般指令', false, 'Bash', [
+  "cat > a.md <<'END-DOC'\ngit push\nEND-DOC", 'cat > a.md <<\\EOF\ngit push\nEOF', 'gh repo create demo --public', "git commit -m $'docs: a\\n\\ngit push'",
+]);
+cases('放行一般指令', false, 'PowerShell', ["$msg = 'git push'", '$out = git status']);
+
+cases('擋一次丟棄整個工作區的修改', true, 'Bash', [
+  'git restore .', 'git restore --staged --worktree .', 'git restore --source=HEAD~1 .', 'git checkout .', 'git checkout -- .', 'git checkout HEAD -- .',
+  'git checkout -f main', 'git switch --discard-changes main', 'git stash clear',
+]);
+cases('放行指名檔案的還原與切換分支', false, 'Bash', [
+  'git restore src/a.js', 'git restore --staged .', 'git restore -S .', 'git checkout -- src/a.js', 'git checkout -b feat/x', 'git checkout main', 'git switch -c feat/x', 'git stash pop',
+]);
+
+cases('擋危險刪除', true, 'Bash', [
+  'rm -rf .git*', 'rm -rf .*', 'cmd //c "rd /s /q ..\\other"', 'cmd /c "rd /s/q ..\\other"', 'rm -rf ../other > /dev/null 2>&1',
+  '(cd src/a && ls); rm -rf ../other', 'pushd src/a; popd; rm -rf ../other', 'cd src/a && ls && cd - && rm -rf ../other',
+  'find ../other -type d -delete', 'find ../other -name x -exec rm -rf {} +', 'find ../other -type d | xargs rm -rf',
+]);
+cases('擋危險刪除', true, 'PowerShell', [
+  '$r = Remove-Item -Recurse -Force ..\\other', 'Push-Location ..; Remove-Item -Recurse other', 'sl ..; Remove-Item -Recurse other',
+  'Get-ChildItem ..\\other | Remove-Item -Recurse -Force', 'gci -Path .. -Directory | Where-Object { $_.Name -eq "x" } | Remove-Item -Recurse',
+]);
+cases('放行專案內的刪除', false, 'Bash', [
+  'rm -rf build > /dev/null 2>&1', 'rm -rf build 2> /dev/null', 'rm -rf build &> /dev/null', 'rm -rf .cache*', '(cd .. && ls); rm -rf build', 'pushd ..; popd; rm -rf build',
+  'find . -name node_modules -exec rm -rf {} +', 'find . -name "*.tmp" -delete', 'find src -type d -name bin | xargs rm -rf', 'find ../other -name "*.js"',
+]);
+cases('放行專案內的刪除', false, 'PowerShell', [
+  'Remove-Item -Recurse build 2>$null', 'Push-Location ..; Pop-Location; Remove-Item -Recurse build', 'Get-ChildItem -Recurse -Directory -Filter bin | Remove-Item -Recurse -Force',
+  'Get-ChildItem src -Include bin,obj -Recurse | Remove-Item -Recurse',
+]);
+
+// 驗收者會在暫存副本裡故意改壞程式，再用這些寫法還原
+const COPY = `${TEMP.replace(/\\/g, '/')}/copy`;
+cases('放行暫存副本裡的還原', false, 'Bash', [
+  `cd ${COPY} && git checkout -q .`, `S=${COPY}; cd $S/mut; run(){ git checkout -q -- .; }`, `export S="${COPY}"; cd "\${S}"; git restore .`, `git -C ${COPY} restore .`,
+  'W=$(mktemp -d); cd $W; git checkout .',
+]);
+cases('放行暫存副本裡的還原', false, 'PowerShell', [`$S = "${COPY}"; Set-Location $S; git restore .`]);
+cases('離開副本後照樣擋', true, 'Bash', [
+  `(cd ${COPY} && ls); git restore .`, `S=${COPY}; cd $S; cd "${PROJECT.replace(/\\/g, '/')}"; git checkout .`, 'S=src; cd $S; git restore .', '(cd $NOPE_DIR); git restore .',
+]);
+cases('變數指向專案以外時也擋', true, 'Bash', ['D=../other; rm -rf "$D"']);
+cases('註解不誤擋', false, 'PowerShell', ['<#\ngit push\n#>\ngit status']);
+
+test('從外層資料夾的 session 進入 repo 時，不能刪掉整個 repo', () => {
+  const run = (cwd, projectDir, command) => decide({ tool_name: 'Bash', tool_input: { command }, cwd }, projectDir);
+  const sub = path.join(PROJECT, 'src');
+  assert.ok(run(PROJECT, path.dirname(PROJECT), 'rm -rf .'));
+  assert.ok(run(sub, sub, 'rm -rf .'));
+  assert.ok(run(sub, sub, 'rm -rf ..'));
+  assert.equal(run(sub, sub, 'rm -rf ../build'), undefined);
+});
+
 test('hook 以行程執行時，輸出 Claude Code 認得的拒絕格式', () => {
   const r = runHook(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push' }, cwd: PROJECT }));
   assert.equal(r.status, 0, r.stderr);
